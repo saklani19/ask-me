@@ -1,28 +1,59 @@
 import React, { useEffect, useRef } from "react";
 import TextInput from "./TextInput";
 import { Button } from "./ui/button";
+import { messagesAtom } from "@/store/chat-messages";
+import { useSetAtom } from "jotai";
+import axios from "axios";
 
 function InputBar(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const setChatMessages = useSetAtom(messagesAtom);
   
-  function handleSubmit() {
+  async function getData(input_message: string) {
+    const obj = {
+      role: "assistant",
+      content: ""
+    }
+    
+    try {
+      const response = await axios.post("http://localhost:3001/chat", {
+        message: input_message
+      });
+      obj.content = response.data.message;
+    } catch (err) {
+      obj.content = "Something went wrong."
+    }
+    return obj;
+  }
+  
+  async function handleSubmit() {
     const inputEl = inputRef.current;
     if (!inputEl) return;
 
     const inputVal = inputEl.value.trim();
     if (!inputVal) return;
 
-    console.log(inputVal);
     inputEl.value = "";
+    
+    setChatMessages((prev) => [...prev,
+      {
+        role: "user",
+        content: inputVal
+      }
+    ]);
+    
+    const assistantResponse = await getData(inputVal);
+    
+    setChatMessages((prev) => [...prev, assistantResponse])
   }
   
-  function handleInputKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+  async function handleInputKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key !== "Enter") return;
     e.preventDefault();
     handleSubmit();
   }
   
-  function handleButtonPress(e: React.MouseEvent<HTMLButtonElement>) {
+  async function handleButtonPress(e: React.MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
     handleSubmit();
   }
