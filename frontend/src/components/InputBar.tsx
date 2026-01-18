@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useRef } from "react";
 import TextInput from "./TextInput";
 import { Button } from "./ui/button";
 import { messagesAtom } from "@/store/chat-messages";
@@ -17,11 +17,11 @@ function InputBar(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
     
     try {
       const response = await axios.post("http://localhost:3001/chat", {
-        message: input_message
+        message: input_message,
       });
       obj.content = response.data.message;
-    } catch (err) {
-      obj.content = "Something went wrong."
+    } catch {
+      obj.content = "Something went wrong.";
     }
     return obj;
   }

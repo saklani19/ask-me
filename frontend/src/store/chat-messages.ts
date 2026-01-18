@@ -1,8 +1,8 @@
-import { atom } from "jotai";
+import { atomWithStorage } from "jotai/utils";
 
 type MessageObject = {
   role: string;
   content: string;
-}
+};
 
-export const messagesAtom = atom<MessageObject[]>([]);
+export const messagesAtom = atomWithStorage<MessageObject[]>("chat-messages", []);
