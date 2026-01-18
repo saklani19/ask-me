@@ -1,1 +1,1 @@
-{"root":["./src/environment-variable-check.ts","./src/groq-client.ts","./src/index.ts","./src/inference-loop.ts","./src/web-search.ts"],"version":"5.9.3"}
+{"root":["./src/environment-variable-check.ts","./src/errors.ts","./src/groq-client.ts","./src/index.ts","./src/inference-loop.ts","./src/web-search.ts","./src/middleware/async-handler.ts","./src/middleware/error-handler.ts"],"version":"5.9.3"}
