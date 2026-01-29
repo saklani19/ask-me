@@ -1,58 +1,103 @@
 import React, { useRef } from "react";
 import TextInput from "./TextInput";
 import { Button } from "./ui/button";
-import { messagesAtom } from "@/store/chat-messages";
-import { useSetAtom } from "jotai";
-import axios from "axios";
+import { messagesAtom, isStreamingAtom, toolCallStatusAtom } from "@/store/chat-messages";
+import { useSetAtom, useAtom } from "jotai";
+import { streamChatResponse } from "@/lib/stream-chat";
 
 function InputBar(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const setChatMessages = useSetAtom(messagesAtom);
-  
-  async function getData(input_message: string) {
-    const obj = {
-      role: "assistant",
-      content: ""
-    }
-    
-    try {
-      const response = await axios.post("http://localhost:3001/chat", {
-        message: input_message,
-      });
-      obj.content = response.data.message;
-    } catch {
-      obj.content = "Something went wrong.";
-    }
-    return obj;
-  }
-  
+  const [isStreaming, setIsStreaming] = useAtom(isStreamingAtom);
+  const [, setToolCallStatus] = useAtom(toolCallStatusAtom);
+
   async function handleSubmit() {
     const inputEl = inputRef.current;
-    if (!inputEl) return;
+    if (!inputEl || isStreaming) return;
 
     const inputVal = inputEl.value.trim();
     if (!inputVal) return;
 
     inputEl.value = "";
-    
-    setChatMessages((prev) => [...prev,
-      {
-        role: "user",
-        content: inputVal
+
+    setChatMessages((prev) => [...prev, { role: "user", content: inputVal }]);
+    setChatMessages((prev) => [...prev, { role: "assistant", content: "", isStreaming: true }]);
+
+    setIsStreaming(true);
+
+    let currentContent = "";
+
+    try {
+      for await (const event of streamChatResponse(inputVal)) {
+        switch (event.type) {
+          case "text":
+            currentContent += event.content || "";
+            setChatMessages((prev) => {
+              const updated = [...prev];
+              const lastMsg = updated[updated.length - 1];
+              if (lastMsg?.role === "assistant") {
+                lastMsg.content = currentContent;
+              }
+              return updated;
+            });
+            break;
+
+          case "tool_call":
+            setToolCallStatus({ active: true, name: event.name });
+            break;
+
+          case "tool_result":
+            setToolCallStatus({ active: false });
+            break;
+
+          case "done":
+            setIsStreaming(false);
+            setChatMessages((prev) => {
+              const updated = [...prev];
+              const lastMsg = updated[updated.length - 1];
+              if (lastMsg?.role === "assistant") {
+                delete lastMsg.isStreaming;
+              }
+              return updated;
+            });
+            break;
+
+          case "error":
+            setChatMessages((prev) => {
+              const updated = [...prev];
+              const lastMsg = updated[updated.length - 1];
+              if (lastMsg?.role === "assistant") {
+                lastMsg.content = event.message || "Something went wrong.";
+                delete lastMsg.isStreaming;
+              }
+              return updated;
+            });
+            setIsStreaming(false);
+            setToolCallStatus({ active: false });
+            break;
+        }
       }
-    ]);
-    
-    const assistantResponse = await getData(inputVal);
-    
-    setChatMessages((prev) => [...prev, assistantResponse])
+    } catch (error) {
+      setChatMessages((prev) => {
+        const updated = [...prev];
+        const lastMsg = updated[updated.length - 1];
+        if (lastMsg?.role === "assistant") {
+          lastMsg.content = "Connection error. Please try again.";
+          delete lastMsg.isStreaming;
+        }
+        return updated;
+      });
+      setIsStreaming(false);
+      setToolCallStatus({ active: false });
+    }
   }
-  
+
   async function handleInputKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key !== "Enter") return;
     e.preventDefault();
     handleSubmit();
   }
-  
+
   async function handleButtonPress(e: React.MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
     handleSubmit();

@@ -1,80 +1,30 @@
 import { useAtomValue } from "jotai";
 import AssistantResponse from "./AssistantResponse";
 import UserBubble from "./UserBubble";
-import { messagesAtom } from "@/store/chat-messages";
+import { messagesAtom, toolCallStatusAtom } from "@/store/chat-messages";
 
 function Chat() {
-  // hard coded values for now
-  // const [chatMessages, setChatMessages] = [
-  //   {
-  //     role: "user",
-  //     message: "Hi"
-  //   },
-  //   {
-  //     role: "user",
-  //     message: "What can you do for me?"
-  //   },
-  //   {
-  //     role: "user",
-  //     message: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat."
-  //   },
-  //   {
-  //     role: "assistant",
-  //     message: "Hello I am Assistant! Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat.Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat.Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat."
-  //   },
-  //   {
-  //     role: "user",
-  //     message: "Hi"
-  //   },
-  //   {
-  //     role: "user",
-  //     message: "What can you do for me?"
-  //   },
-  //   {
-  //     role: "user",
-  //     message: "What can you do for me?"
-  //   },
-  //   {
-  //     role: "user",
-  //     message: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat."
-  //   },
-  //   {
-  //     role: "assistant",
-  //     message: "Hello I am Assistant! Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat.Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat.Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat."
-  //   },
-  //   {
-  //     role: "user",
-  //     message: "Hi"
-  //   },
-  //   {
-  //     role: "user",
-  //     message: "What can you do for me?"
-  //   },
-  //   {
-  //     role: "user",
-  //     message: "What can you do for me?"
-  //   },
-  //   {
-  //     role: "user",
-  //     message: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat."
-  //   },
-  //   {
-  //     role: "assistant",
-  //     message: "Hello I am Assistant! Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat.Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat.Lorem ipsum dolor sit amet consectetur adipisicing elit. Sint, eos officiis. Soluta ipsa et nam cumque, praesentium exercitationem modi in, accusantium pariatur deserunt iure sunt, assumenda quae deleniti? Sunt, repellat."
-  //   },
-  // ];
   const chatMessages = useAtomValue(messagesAtom);
-  
+  const toolCallStatus = useAtomValue(toolCallStatusAtom);
+
   return (
     <>
-    {chatMessages.map((msg, i) => {
+      {toolCallStatus.active && (
+        <AssistantResponse isLoading>
+          <div className="flex items-center gap-2 text-neutral-300">
+            <div className="inline-block w-4 h-4 border-2 border-neutral-400 border-t-transparent rounded-full animate-spin" />
+            <span>{toolCallStatus.name === "webSearch" ? "Searching the web..." : "Processing..."}</span>
+          </div>
+        </AssistantResponse>
+      )}
+      {chatMessages.map((msg, i) => {
         if (msg.role === "user") {
           return <UserBubble key={i}>{ msg.content }</UserBubble>;
         } else if (msg.role === "assistant") {
-          return <AssistantResponse key={i}>{ msg.content }</AssistantResponse>;
+          return <AssistantResponse key={i} isLoading={msg.isStreaming}>{ msg.content }</AssistantResponse>;
         }
       })
-    }
+      }
     </>
   );
 }

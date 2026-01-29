@@ -1,4 +1,4 @@
-import getChatCompletion from "./groq-client.js";
+import getChatCompletion, { getChatCompletionStream } from "./groq-client.js";
 import webSearch from "./web-search.js";
 import { ApiError } from "./errors.js";
 
@@ -94,5 +94,79 @@ export async function runChat(
       "InferenceLoop",
       error instanceof Error ? { originalError: error.message } : undefined
     );
+  }
+}
+
+type StreamEvent =
+  | { type: "text"; content: string }
+  | { type: "tool_call"; name: string; args: string }
+  | { type: "tool_result"; content: string }
+  | { type: "done" }
+  | { type: "error"; message: string };
+
+export async function* runChatStream(
+  user_request: string,
+  messages: ChatMessage[] = defaultMessages
+): AsyncGenerator<StreamEvent, void, unknown> {
+  messages.push({ role: "user", content: user_request });
+
+  while (true) {
+    try {
+      const stream = getChatCompletionStream(messages);
+      let accumulatedContent = "";
+      let currentToolCall: any = null;
+
+      for await (const chunk of stream) {
+        const delta = chunk.choices[0]?.delta;
+        if (!delta) continue;
+
+        if (delta.content) {
+          accumulatedContent += delta.content;
+          yield { type: "text", content: delta.content };
+        }
+
+        if (delta.tool_calls) {
+          currentToolCall = delta.tool_calls[0];
+          break;
+        }
+      }
+
+      if (!currentToolCall) {
+        messages.push({ role: "assistant", content: accumulatedContent });
+        yield { type: "done" };
+        return;
+      }
+
+      messages.push({
+        role: "assistant",
+        content: null,
+        tool_calls: [currentToolCall],
+      });
+
+      yield {
+        type: "tool_call",
+        name: currentToolCall.function.name,
+        args: currentToolCall.function.arguments,
+      };
+
+      if (currentToolCall.function.name === "webSearch") {
+        const parsedParams = JSON.parse(currentToolCall.function.arguments);
+        const toolResult = await webSearch(parsedParams);
+
+        messages.push({
+          role: "tool",
+          tool_call_id: currentToolCall.id,
+          content: toolResult,
+        });
+
+        yield { type: "tool_result", content: toolResult };
+      }
+    } catch (error) {
+      yield {
+        type: "error",
+        message: error instanceof Error ? error.message : "Unknown error",
+      };
+      return;
+    }
   }
 }
